@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>落沙模拟游戏 - Falling Sand Game</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .game-container {
+            display: flex;
+            gap: 20px;
+            max-width: 1200px;
+        }
+
+        .canvas-wrapper {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 16px;
+            padding: 16px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        canvas {
+            display: block;
+            border-radius: 8px;
+            cursor: crosshair;
+            background: #0a0a0a;
+        }
+
+        .control-panel {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 20px;
+            width: 220px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+
+        h1 {
+            color: #fff;
+            font-size: 1.4em;
+            margin-bottom: 20px;
+            text-align: center;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .section-title {
+            color: #aaa;
+            font-size: 0.75em;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin: 16px 0 8px;
+            padding-bottom: 4px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .materials-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+        }
+
+        .material-btn {
+            padding: 10px 8px;
+            border: 2px solid transparent;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.85em;
+            font-weight: 500;
+            transition: all 0.2s ease;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .material-btn .icon {
+            font-size: 1.4em;
+        }
+
+        .material-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        .material-btn.active {
+            border-color: #fff;
+            box-shadow: 0 0 20px rgba(255, 255, 255, 0.3);
+        }
+
+        .material-btn.sand { background: linear-gradient(135deg, #f4d03f, #c9a227); color: #333; }
+        .material-btn.water { background: linear-gradient(135deg, #4facfe, #00f2fe); color: #fff; }
+        .material-btn.stone { background: linear-gradient(135deg, #636e72, #2d3436); color: #fff; }
+        .material-btn.fire { background: linear-gradient(135deg, #f12711, #f5af19); color: #fff; }
+        .material-btn.plant { background: linear-gradient(135deg, #11998e, #38ef7d); color: #fff; }
+        .material-btn.oil { background: linear-gradient(135deg, #434343, #000000); color: #fff; }
+        .material-btn.wood { background: linear-gradient(135deg, #8B4513, #D2691E); color: #fff; }
+        .material-btn.smoke { background: linear-gradient(135deg, #606c88, #3f4c6b); color: #fff; }
+
+        .brush-size {
+            width: 100%;
+            margin: 8px 0;
+        }
+
+        .brush-label {
+            display: flex;
+            justify-content: space-between;
+            color: #fff;
+            font-size: 0.85em;
+        }
+
+        .action-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .action-btn {
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.9em;
+            font-weight: 500;
+            transition: all 0.2s ease;
+        }
+
+        .action-btn:hover {
+            transform: translateY(-1px);
+        }
+
+        .action-btn.clear {
+            background: linear-gradient(135deg, #eb3349, #f45c43);
+            color: #fff;
+        }
+
+        .action-btn.pause {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: #fff;
+        }
+
+        .action-btn.paused {
+            background: linear-gradient(135deg, #11998e, #38ef7d);
+        }
+
+        .stats {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+            padding: 10px;
+            color: #fff;
+            font-size: 0.8em;
+        }
+
+        .stats div {
+            display: flex;
+            justify-content: space-between;
+            margin: 4px 0;
+        }
+
+        .stats span {
+            color: #4facfe;
+        }
+
+        .instructions {
+            color: #888;
+            font-size: 0.75em;
+            line-height: 1.5;
+            margin-top: 12px;
+        }
+
+        .instructions strong {
+            color: #aaa;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <div class="canvas-wrapper">
+            <canvas id="canvas"></canvas>
+        </div>
+
+        <div class="control-panel">
+            <h1>🏖️ 落沙模拟</h1>
+
+            <div class="section-title">材质选择</div>
+            <div class="materials-grid">
+                <button class="material-btn sand active" data-material="sand">
+                    <span class="icon">🏜️</span>
+                    <span>沙子</span>
+                </button>
+                <button class="material-btn water" data-material="water">
+                    <span class="icon">💧</span>
+                    <span>水</span>
+                </button>
+                <button class="material-btn stone" data-material="stone">
+                    <span class="icon">🪨</span>
+                    <span>石头</span>
+                </button>
+                <button class="material-btn fire" data-material="fire">
+                    <span class="icon">🔥</span>
+                    <span>火</span>
+                </button>
+                <button class="material-btn plant" data-material="plant">
+                    <span class="icon">🌱</span>
+                    <span>植物</span>
+                </button>
+                <button class="material-btn oil" data-material="oil">
+                    <span class="icon">🛢️</span>
+                    <span>油</span>
+                </button>
+                <button class="material-btn wood" data-material="wood">
+                    <span class="icon">🪵</span>
+                    <span>木头</span>
+                </button>
+                <button class="material-btn smoke" data-material="smoke">
+                    <span class="icon">💨</span>
+                    <span>烟</span>
+                </button>
+            </div>
+
+            <div class="section-title">画笔大小</div>
+            <div class="brush-label">
+                <span>1</span>
+                <span id="brushSizeValue">3</span>
+                <span>10</span>
+            </div>
+            <input type="range" class="brush-size" id="brushSize" min="1" max="10" value="3">
+
+            <div class="section-title">操作</div>
+            <div class="action-buttons">
+                <button class="action-btn pause" id="pauseBtn">⏸️ 暂停</button>
+                <button class="action-btn clear" id="clearBtn">🗑️ 清空画布</button>
+            </div>
+
+            <div class="section-title">统计</div>
+            <div class="stats">
+                <div>粒子数量: <span id="particleCount">0</span></div>
+                <div>FPS: <span id="fps">0</span></div>
+            </div>
+
+            <div class="instructions">
+                <strong>操作说明:</strong><br>
+                • 左键拖动绘制<br>
+                • 右键拖动擦除<br>
+                • 滚轮调整画笔<br>
+                • 空格键暂停/继续
+            </div>
+        </div>
+    </div>
+
+    <script>
+    // ==================== 配置 ====================
+    const CONFIG = {
+        GRID_WIDTH: 150,
+        GRID_HEIGHT: 100,
+        CELL_SIZE: 5,
+        GRAVITY: 1,
+        MAX_PARTICLES: 15000
+    };
+
+    // ==================== 材质系统 ====================
+    const MaterialTypes = {
+        EMPTY: 0,
+        SAND: 1,
+        WATER: 2,
+        STONE: 3,
+        FIRE: 4,
+        PLANT: 5,
+        OIL: 6,
+        WOOD: 7,
+        SMOKE: 8
+    };
+
+    const MaterialProperties = {
+        [MaterialTypes.EMPTY]: {
+            name: 'empty',
+            density: 0,
+            flammable: false,
+            color: null
+        },
+        [MaterialTypes.SAND]: {
+            name: 'sand',
+            density: 1500,
+            flammable: false,
+            getColor: () => {
+                const hue = 40 + Math.random() * 10;
+                const sat = 70 + Math.random() * 20;
+                const light = 55 + Math.random() * 15;
+                return `hsl(${hue}, ${sat}%, ${light}%)`;
+            },
+            baseColor: '#d4a84b'
+        },
+        [MaterialTypes.WATER]: {
+            name: 'water',
+            density: 1000,
+            flammable: false,
+            getColor: () => {
+                const alpha = 0.6 + Math.random() * 0.2;
+                return `hsla(200, 80%, 55%, ${alpha})`;
+            },
+            baseColor: '#4facfe'
+        },
+        [MaterialTypes.STONE]: {
+            name: 'stone',
+            density: 2500,
+            flammable: false,
+            static: true,
+            getColor: () => {
+                const gray = 60 + Math.random() * 20;
+                return `hsl(0, 0%, ${gray}%)`;
+            },
+            baseColor: '#636e72'
+        },
+        [MaterialTypes.FIRE]: {
+            name: 'fire',
+            density: -1,
+            flammable: false,
+            life: 60,
+            getColor: () => {
+                const hue = Math.random() * 60;
+                return `hsl(${hue}, 100%, ${50 + Math.random() * 30}%)`;
+            },
+            baseColor: '#ff4500'
+        },
+        [MaterialTypes.PLANT]: {
+            name: 'plant',
+            density: 500,
+            flammable: true,
+            getColor: () => {
+                const hue = 100 + Math.random() * 30;
+                const sat = 50 + Math.random() * 30;
+                return `hsl(${hue}, ${sat}%, 40%)`;
+            },
+            baseColor: '#228B22'
+        },
+        [MaterialTypes.OIL]: {
+            name: 'oil',
+            density: 800,
+            flammable: true,
+            getColor: () => {
+                const shade = 20 + Math.random() * 10;
+                return `hsl(0, 0%, ${shade}%)`;
+            },
+            baseColor: '#1a1a1a'
+        },
+        [MaterialTypes.WOOD]: {
+            name: 'wood',
+            density: 700,
+            flammable: true,
+            static: true,
+            getColor: () => {
+                const hue = 25 + Math.random() * 15;
+                return `hsl(${hue}, 60%, 35%)`;
+            },
+            baseColor: '#8B4513'
+        },
+        [MaterialTypes.SMOKE]: {
+            name: 'smoke',
+            density: -2,
+            flammable: false,
+            life: 100,
+            getColor: () => {
+                const gray = 40 + Math.random() * 30;
+                const alpha = 0.3 + Math.random() * 0.4;
+                return `hsla(0, 0%, ${gray}%, ${alpha})`;
+            },
+            baseColor: '#666666'
+        }
+    };
+
+    // ==================== 粒子类 ====================
+    class Particle {
+        constructor(type, x, y) {
+            this.type = type;
+            this.x = x;
+            this.y = y;
+            this.life = MaterialProperties[type].life || -1;
+            this.color = this.generateColor();
+            this.updated = false;
+        }
+
+        generateColor() {
+            const props = MaterialProperties[this.type];
+            return props.getColor ? props.getColor() : props.baseColor;
+        }
+
+        update() {
+            if (this.life > 0) {
+                this.life--;
+                if (this.life <= 0) {
+                    return false; // 粒子死亡
+                }
+            }
+            return true;
+        }
+    }
+
+    // ==================== 物理引擎 ====================
+    class PhysicsEngine {
+        constructor(width, height) {
+            this.width = width;
+            this.height = height;
+            this.grid = new Array(width * height).fill(null);
+            this.particles = [];
+        }
+
+        getIndex(x, y) {
+            return y * this.width + x;
+        }
+
+        inBounds(x, y) {
+            return x >= 0 && x < this.width && y >= 0 && y < this.height;
+        }
+
+        getParticle(x, y) {
+            if (!this.inBounds(x, y)) return null;
+            return this.grid[this.getIndex(x, y)];
+        }
+
+        setParticle(x, y, particle) {
+            if (!this.inBounds(x, y)) return;
+            const idx = this.getIndex(x, y);
+            const old = this.grid[idx];
+            if (old) {
+                const pIdx = this.particles.indexOf(old);
+                if (pIdx > -1) this.particles.splice(pIdx, 1);
+            }
+            this.grid[idx] = particle;
+            if (particle) {
+                particle.x = x;
+                particle.y = y;
+                if (!this.particles.includes(particle)) {
+                    this.particles.push(particle);
+                }
+            }
+        }
+
+        addParticle(x, y, type) {
+            if (this.getParticle(x, y)) return false;
+            if (this.particles.length >= CONFIG.MAX_PARTICLES) return false;
+
+            const particle = new Particle(type, x, y);
+            this.setParticle(x, y, particle);
+            return true;
+        }
+
+        removeParticle(x, y) {
+            const particle = this.getParticle(x, y);
+            if (particle) {
+                const idx = this.particles.indexOf(particle);
+                if (idx > -1) this.particles.splice(idx, 1);
+                this.grid[this.getIndex(x, y)] = null;
+            }
+        }
+
+        swapParticles(x1, y1, x2, y2) {
+            const p1 = this.getParticle(x1, y1);
+            const p2 = this.getParticle(x2, y2);
+
+            this.grid[this.getIndex(x1, y1)] = p2;
+            this.grid[this.getIndex(x2, y2)] = p1;
+
+            if (p1) { p1.x = x2; p1.y = y2; }
+            if (p2) { p2.x = x1; p2.y = y1; }
+        }
+
+        update() {
+            // 重置更新标志
+            for (const p of this.particles) {
+                p.updated = false;
+            }
+
+            // 从底部向上更新，交替扫描方向
+            const direction = Math.random() > 0.5 ? 1 : -1;
+
+            for (let y = this.height - 1; y >= 0; y--) {
+                const startX = direction > 0 ? 0 : this.width - 1;
+                const endX = direction > 0 ? this.width : -1;
+
+                for (let x = startX; x !== endX; x += direction) {
+                    const particle = this.getParticle(x, y);
+                    if (!particle || particle.updated) continue;
+
+                    this.updateParticle(particle);
+                    particle.updated = true;
+                }
+            }
+
+            // 清理死亡粒子
+            this.particles = this.particles.filter(p => {
+                if (!p.update()) {
+                    this.grid[this.getIndex(p.x, p.y)] = null;
+                    return false;
+                }
+                return true;
+            });
+        }
+
+        updateParticle(p) {
+            const props = MaterialProperties[p.type];
+
+            // 静态物体不移动
+            if (props.static) return;
+
+            switch (p.type) {
+                case MaterialTypes.SAND:
+                    this.updateSand(p);
+                    break;
+                case MaterialTypes.WATER:
+                    this.updateWater(p);
+                    break;
+                case MaterialTypes.FIRE:
+                    this.updateFire(p);
+                    break;
+                case MaterialTypes.PLANT:
+                    this.updatePlant(p);
+                    break;
+                case MaterialTypes.OIL:
+                    this.updateOil(p);
+                    break;
+                case MaterialTypes.SMOKE:
+                    this.updateSmoke(p);
+                    break;
+            }
+        }
+
+        updateSand(p) {
+            const below = this.getParticle(p.x, p.y + 1);
+
+            // 直接下落
+            if (!below && this.inBounds(p.x, p.y + 1)) {
+                this.swapParticles(p.x, p.y, p.x, p.y + 1);
+                return;
+            }
+
+            // 穿过液体
+            if (below && MaterialProperties[below.type]?.density < MaterialTypes.SAND.density) {
+                this.swapParticles(p.x, p.y, p.x, p.y + 1);
+                return;
+            }
+
+            // 斜向滑动
+            const dir = Math.random() > 0.5 ? 1 : -1;
+            const diag1 = this.getParticle(p.x + dir, p.y + 1);
+            const diag2 = this.getParticle(p.x - dir, p.y + 1);
+
+            if (!diag1 && this.inBounds(p.x + dir, p.y + 1)) {
+                this.swapParticles(p.x, p.y, p.x + dir, p.y + 1);
+            } else if (diag1 && MaterialProperties[diag1.type]?.density < MaterialTypes.SAND.density) {
+                this.swapParticles(p.x, p.y, p.x + dir, p.y + 1);
+            } else if (!diag2 && this.inBounds(p.x - dir, p.y + 1)) {
+                this.swapParticles(p.x, p.y, p.x - dir, p.y + 1);
+            } else if (diag2 && MaterialProperties[diag2.type]?.density < MaterialTypes.SAND.density) {
+                this.swapParticles(p.x, p.y, p.x - dir, p.y + 1);
+            }
+        }
+
+        updateWater(p) {
+            const below = this.getParticle(p.x, p.y + 1);
+
+            // 直接下落
+            if (!below && this.inBounds(p.x, p.y + 1)) {
+                this.swapParticles(p.x, p.y, p.x, p.y + 1);
+                return;
+            }
+
+            // 穿过比水轻的液体
+            if (below && MaterialProperties[below.type]?.density < MaterialTypes.WATER.density && MaterialProperties[below.type]?.density > 0) {
+                this.swapParticles(p.x, p.y, p.x, p.y + 1);
+                return;
+            }
+
+            // 斜向流动
+            const dir = Math.random() > 0.5 ? 1 : -1;
+            const diag1 = this.getParticle(p.x + dir, p.y + 1);
+            const diag2 = this.getParticle(p.x - dir, p.y + 1);
+
+            if (!diag1 && this.inBounds(p.x + dir, p.y + 1)) {
+                this.swapParticles(p.x, p.y, p.x + dir, p.y + 1);
+                return;
+            }
+            if (!diag2 && this.inBounds(p.x - dir, p.y + 1)) {
+                this.swapParticles(p.x, p.y, p.x - dir, p.y + 1);
+                return;
+            }
+
+            // 水平流动
+            const side1 = this.getParticle(p.x + dir, p.y);
+            const side2 = this.getParticle(p.x - dir, p.y);
+
+            if (!side1 && this.inBounds(p.x + dir, p.y)) {
+                this.swapParticles(p.x, p.y, p.x + dir, p.y);
+            } else if (!side2 && this.inBounds(p.x - dir, p.y)) {
+                this.swapParticles(p.x, p.y, p.x - dir, p.y);
+            }
+        }
+
+        updateFire(p) {
+            // 火焰上升
+            const above = this.getParticle(p.x, p.y - 1);
+
+            // 点燃周围可燃物
+            for (let dx = -1; dx <= 1; dx++) {
+                for (let dy = -1; dy <= 1; dy++) {
+                    if (dx === 0 && dy === 0) continue;
+                    const neighbor = this.getParticle(p.x + dx, p.y + dy);
+                    if (neighbor && MaterialProperties[neighbor.type]?.flammable) {
+                        if (Math.random() < 0.05) {
+                            this.removeParticle(neighbor.x, neighbor.y);
+                            this.addParticle(neighbor.x, neighbor.y, MaterialTypes.FIRE);
+                        }
+                    }
+                }
+            }
+
+            // 水熄灭火
+            for (let dx = -1; dx <= 1; dx++) {
+                for (let dy = -1; dy <= 1; dy++) {
+                    const neighbor = this.getParticle(p.x + dx, p.y + dy);
+                    if (neighbor?.type === MaterialTypes.WATER) {
+                        this.removeParticle(p.x, p.y);
+                        this.addParticle(p.x, p.y, MaterialTypes.SMOKE);
+                        return;
+                    }
+                }
+            }
+
+            // 上升
+            if (!above && this.inBounds(p.x, p.y - 1)) {
+                if (Math.random() < 0.7) {
+                    this.swapParticles(p.x, p.y, p.x, p.y - 1);
+                }
+            } else {
+                // 随机水平移动
+                const dir = Math.random() > 0.5 ? 1 : -1;
+                const side = this.getParticle(p.x + dir, p.y - 1);
+                if (!side && this.inBounds(p.x + dir, p.y - 1)) {
+                    this.swapParticles(p.x, p.y, p.x + dir, p.y - 1);
+                }
+            }
+        }
+
+        updatePlant(p) {
+            // 植物生长（向下扎根，需要水）
+            for (let dx = -1; dx <= 1; dx++) {
+                for (let dy = -1; dy <= 1; dy++) {
+                    const neighbor = this.getParticle(p.x + dx, p.y + dy);
+                    if (neighbor?.type === MaterialTypes.WATER) {
+                        // 吸收水分，可能生长
+                        if (Math.random() < 0.01) {
+                            this.removeParticle(neighbor.x, neighbor.y);
+
+                            // 向上生长
+                            const above = this.getParticle(p.x, p.y - 1);
+                            if (!above && this.inBounds(p.x, p.y - 1) && Math.random() < 0.3) {
+                                this.addParticle(p.x, p.y - 1, MaterialTypes.PLANT);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        updateOil(p) {
+            const below = this.getParticle(p.x, p.y + 1);
+
+            // 直接下落
+            if (!below && this.inBounds(p.x, p.y + 1)) {
+                this.swapParticles(p.x, p.y, p.x, p.y + 1);
+                return;
+            }
+
+            // 油比水轻，浮在水上
+            if (below?.type === MaterialTypes.WATER) {
+                this.swapParticles(p.x, p.y, p.x, p.y + 1);
+                return;
+            }
+
+            // 斜向流动
+            const dir = Math.random() > 0.5 ? 1 : -1;
+            const diag1 = this.getParticle(p.x + dir, p.y + 1);
+            const diag2 = this.getParticle(p.x - dir, p.y + 1);
+
+            if (!diag1 && this.inBounds(p.x + dir, p.y + 1)) {
+                this.swapParticles(p.x, p.y, p.x + dir, p.y + 1);
+                return;
+            }
+            if (!diag2 && this.inBounds(p.x - dir, p.y + 1)) {
+                this.swapParticles(p.x, p.y, p.x - dir, p.y + 1);
+                return;
+            }
+
+            // 水平流动
+            const side1 = this.getParticle(p.x + dir, p.y);
+            const side2 = this.getParticle(p.x - dir, p.y);
+
+            if (!side1 && this.inBounds(p.x + dir, p.y)) {
+                this.swapParticles(p.x, p.y, p.x + dir, p.y);
+            } else if (!side2 && this.inBounds(p.x - dir, p.y)) {
+                this.swapParticles(p.x, p.y, p.x - dir, p.y);
+            }
+        }
+
+        updateSmoke(p) {
+            // 烟上升
+            const above = this.getParticle(p.x, p.y - 1);
+
+            if (!above && this.inBounds(p.x, p.y - 1)) {
+                if (Math.random() < 0.8) {
+                    this.swapParticles(p.x, p.y, p.x, p.y - 1);
+                }
+            } else {
+                // 随机水平飘动
+                const dir = Math.random() > 0.5 ? 1 : -1;
+                const side = this.getParticle(p.x + dir, p.y);
+                if (!side && this.inBounds(p.x + dir, p.y)) {
+                    this.swapParticles(p.x, p.y, p.x + dir, p.y);
+                }
+            }
+        }
+
+        clear() {
+            this.grid.fill(null);
+            this.particles = [];
+        }
+    }
+
+    // ==================== 渲染器 ====================
+    class Renderer {
+        constructor(canvas, engine) {
+            this.canvas = canvas;
+            this.ctx = canvas.getContext('2d');
+            this.engine = engine;
+
+            this.canvas.width = engine.width * CONFIG.CELL_SIZE;
+            this.canvas.height = engine.height * CONFIG.CELL_SIZE;
+
+            this.ctx.imageSmoothingEnabled = false;
+        }
+
+        render() {
+            // 清空画布
+            this.ctx.fillStyle = '#0a0a0a';
+            this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+
+            // 批量渲染粒子
+            for (const p of this.engine.particles) {
+                this.ctx.fillStyle = p.color;
+                this.ctx.fillRect(
+                    p.x * CONFIG.CELL_SIZE,
+                    p.y * CONFIG.CELL_SIZE,
+                    CONFIG.CELL_SIZE,
+                    CONFIG.CELL_SIZE
+                );
+            }
+        }
+    }
+
+    // ==================== 游戏控制器 ====================
+    class Game {
+        constructor() {
+            this.engine = new PhysicsEngine(CONFIG.GRID_WIDTH, CONFIG.GRID_HEIGHT);
+            this.canvas = document.getElementById('canvas');
+            this.renderer = new Renderer(this.canvas, this.engine);
+
+            this.currentMaterial = MaterialTypes.SAND;
+            this.brushSize = 3;
+            this.isPaused = false;
+            this.isDrawing = false;
+            this.isErasing = false;
+
+            this.lastTime = 0;
+            this.frameCount = 0;
+            this.fps = 0;
+
+            this.setupEventListeners();
+            this.gameLoop();
+        }
+
+        setupEventListeners() {
+            // 鼠标事件
+            this.canvas.addEventListener('mousedown', (e) => this.handleMouseDown(e));
+            this.canvas.addEventListener('mousemove', (e) => this.handleMouseMove(e));
+            this.canvas.addEventListener('mouseup', () => this.stopDrawing());
+            this.canvas.addEventListener('mouseleave', () => this.stopDrawing());
+            this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+            this.canvas.addEventListener('wheel', (e) => this.handleWheel(e));
+
+            // 触摸事件
+            this.canvas.addEventListener('touchstart', (e) => this.handleTouchStart(e));
+            this.canvas.addEventListener('touchmove', (e) => this.handleTouchMove(e));
+            this.canvas.addEventListener('touchend', () => this.stopDrawing());
+
+            // 材质按钮
+            document.querySelectorAll('.material-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.material-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    this.currentMaterial = MaterialTypes[btn.dataset.material.toUpperCase()];
+                });
+            });
+
+            // 画笔大小
+            const brushSlider = document.getElementById('brushSize');
+            brushSlider.addEventListener('input', (e) => {
+                this.brushSize = parseInt(e.target.value);
+                document.getElementById('brushSizeValue').textContent = this.brushSize;
+            });
+
+            // 暂停按钮
+            document.getElementById('pauseBtn').addEventListener('click', () => {
+                this.isPaused = !this.isPaused;
+                const btn = document.getElementById('pauseBtn');
+                btn.textContent = this.isPaused ? '▶️ 继续' : '⏸️ 暂停';
+                btn.classList.toggle('paused', this.isPaused);
+            });
+
+            // 清空按钮
+            document.getElementById('clearBtn').addEventListener('click', () => {
+                this.engine.clear();
+            });
+
+            // 键盘事件
+            document.addEventListener('keydown', (e) => {
+                if (e.code === 'Space') {
+                    e.preventDefault();
+                    this.isPaused = !this.isPaused;
+                    const btn = document.getElementById('pauseBtn');
+                    btn.textContent = this.isPaused ? '▶️ 继续' : '⏸️ 暂停';
+                    btn.classList.toggle('paused', this.isPaused);
+                }
+            });
+        }
+
+        getGridPos(e) {
+            const rect = this.canvas.getBoundingClientRect();
+            const x = Math.floor((e.clientX - rect.left) / CONFIG.CELL_SIZE);
+            const y = Math.floor((e.clientY - rect.top) / CONFIG.CELL_SIZE);
+            return { x, y };
+        }
+
+        handleMouseDown(e) {
+            e.preventDefault();
+            if (e.button === 0) {
+                this.isDrawing = true;
+                this.isErasing = false;
+            } else if (e.button === 2) {
+                this.isDrawing = true;
+                this.isErasing = true;
+            }
+            this.draw(e);
+        }
+
+        handleMouseMove(e) {
+            if (this.isDrawing) {
+                this.draw(e);
+            }
+        }
+
+        handleTouchStart(e) {
+            e.preventDefault();
+            this.isDrawing = true;
+            this.isErasing = false;
+            const touch = e.touches[0];
+            this.draw({ clientX: touch.clientX, clientY: touch.clientY });
+        }
+
+        handleTouchMove(e) {
+            e.preventDefault();
+            if (this.isDrawing) {
+                const touch = e.touches[0];
+                this.draw({ clientX: touch.clientX, clientY: touch.clientY });
+            }
+        }
+
+        handleWheel(e) {
+            e.preventDefault();
+            const delta = e.deltaY > 0 ? -1 : 1;
+            this.brushSize = Math.max(1, Math.min(10, this.brushSize + delta));
+            document.getElementById('brushSize').value = this.brushSize;
+            document.getElementById('brushSizeValue').textContent = this.brushSize;
+        }
+
+        stopDrawing() {
+            this.isDrawing = false;
+            this.isErasing = false;
+        }
+
+        draw(e) {
+            const pos = this.getGridPos(e);
+
+            for (let dx = -this.brushSize + 1; dx < this.brushSize; dx++) {
+                for (let dy = -this.brushSize + 1; dy < this.brushSize; dy++) {
+                    const x = pos.x + dx;
+                    const y = pos.y + dy;
+
+                    if (dx * dx + dy * dy < this.brushSize * this.brushSize) {
+                        if (this.isErasing) {
+                            this.engine.removeParticle(x, y);
+                        } else {
+                            if (Math.random() < 0.7) {
+                                this.engine.addParticle(x, y, this.currentMaterial);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        updateStats() {
+            document.getElementById('particleCount').textContent = this.engine.particles.length;
+            document.getElementById('fps').textContent = this.fps;
+        }
+
+        gameLoop(currentTime = 0) {
+            // FPS 计算
+            this.frameCount++;
+            if (currentTime - this.lastTime >= 1000) {
+                this.fps = this.frameCount;
+                this.frameCount = 0;
+                this.lastTime = currentTime;
+            }
+
+            // 更新物理
+            if (!this.isPaused) {
+                this.engine.update();
+            }
+
+            // 渲染
+            this.renderer.render();
+
+            // 更新统计
+            this.updateStats();
+
+            requestAnimationFrame((t) => this.gameLoop(t));
+        }
+    }
+
+    // 启动游戏
+    window.addEventListener('DOMContentLoaded', () => {
+        new Game();
+    });
+    </script>
+</body>
+</html>
